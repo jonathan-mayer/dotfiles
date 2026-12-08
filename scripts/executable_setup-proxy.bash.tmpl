@@ -52,6 +52,56 @@ resetproxy() {
 {{- end }}
 }
 
+# point the opencode background service at a proxy and restart it
+_opencode_service_proxy() {
+  if ! command -v opencode &>/dev/null; then
+    echo "opencode not installed"
+    return 1
+  fi
+
+  local url="$1"
+  local no_proxy_val="$2"
+  local var
+  local env_args=()
+
+  for var in proxy ftp_proxy http_proxy https_proxy FTP_PROXY HTTP_PROXY HTTPS_PROXY; do
+    if [[ -n "$url" ]]; then
+      opencode service set env "$var" "$url" >/dev/null || return 1
+      env_args+=("$var=$url")
+    else
+      opencode service unset env "$var" >/dev/null || return 1
+      env_args=(-u "$var" "${env_args[@]}")
+    fi
+  done
+
+  for var in NO_PROXY no_proxy; do
+    if [[ -n "$no_proxy_val" ]]; then
+      opencode service set env "$var" "$no_proxy_val" >/dev/null || return 1
+      env_args+=("$var=$no_proxy_val")
+    else
+      opencode service unset env "$var" >/dev/null || return 1
+      env_args=(-u "$var" "${env_args[@]}")
+    fi
+  done
+
+  # the restarted service inherits the caller's environment, which takes precedence over the service config
+  env "${env_args[@]}" opencode service restart || return 1
+  echo "opencode service proxy set to ${url:-<none>}"
+}
+
+{{- if .altproxy }}
+
+# alternative proxy configuration for the opencode service
+altproxy-opencode() {
+  _opencode_service_proxy {{ .altproxy | quote }} {{ .no_proxy | quote }}
+}
+{{- end }}
+
+# reset proxy configuration for the opencode service
+resetproxy-opencode() {
+  _opencode_service_proxy {{ .proxy | quote }} {{ .no_proxy | quote }}
+}
+
 # mitmproxy support
 MITM_PORT=${MITM_PORT:-1080}
 MITM_PROXY="http://127.0.0.1:${MITM_PORT}"
@@ -99,6 +149,12 @@ mitmshell() {
   export FTP_PROXY="${MITM_PROXY}"
   export ftp_proxy="${MITM_PROXY}"
   echo "Proxy variables set to ${MITM_PROXY} (use resetproxy to restore)"
+}
+
+# route the opencode service through mitmproxy
+mitmproxy-opencode() {
+  _opencode_service_proxy "${MITM_PROXY}" {{ .no_proxy | quote }} || return 1
+  echo "Use resetproxy-opencode to restore"
 }
 
 # start mitmproxy with a preconfigured mode
