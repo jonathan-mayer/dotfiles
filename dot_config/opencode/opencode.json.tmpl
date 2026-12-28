@@ -1,4 +1,6 @@
 {{- $mcps := index .ai "mcps" | default list -}}
+{{- $lig := .local_image_gen -}}
+{{- $lig_preset := index .local_image_gen_models $lig.model -}}
 {{- /* References and read permissions */ -}}
 {{- $refs := dict -}}
 {{- $read := dict -}}
@@ -67,6 +69,34 @@
 {{- $sep = "," -}}
 {{- end }}
   },
+{{- if $lig.enabled }}
+  "providers": {
+    "local-sd": {
+      "name": "Local Stable Diffusion",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:{{ $lig.port }}/v1",
+        "apiKey": "sk-local-noauth"
+      },
+      "models": {
+        "sd-cpp-local": {
+          "name": {{ $lig_preset.name | quote }},
+          "type": "image",
+          "package": "@opencode/ai/providers/openai-compatible/images",
+          "capabilities": {
+            "input": ["text"{{ if $lig_preset.supports_image_input }}, "image"{{ end }}],
+            "output": ["image"]
+          }
+        }
+      }
+    }
+  },
+  "experimental": {
+    "image_generate": {
+      "model": "local-sd/sd-cpp-local"
+    }
+  },
+{{- end }}
   "websearch": {
     "provider": "random"
   }

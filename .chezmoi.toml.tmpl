@@ -111,6 +111,61 @@
 {{- $ai_aws_bedrock_region = promptStringOnce . "ai.providers.aws.region" "AI AWS Bedrock Region [none]" -}}
 {{- end -}}
 
+{{- $lig := dict -}}
+{{- if hasKey . "local_image_gen" -}}
+{{-   $lig = .local_image_gen -}}
+{{- end -}}
+{{- $lig_enabled := false -}}
+{{- if hasKey $lig "enabled" -}}
+{{-   $lig_enabled = index $lig "enabled" -}}
+{{- else -}}
+{{-   $lig_enabled = promptBoolOnce . "local_image_gen.enabled" "Enable local image generation for OpenCode? (y/n)" -}}
+{{- end -}}
+{{- $lig_model := "flux2-klein-4b-q8" -}}
+{{- $lig_port := 1234 -}}
+{{- $lig_autostart := true -}}
+{{- $lig_idle := 900 -}}
+{{- if $lig_enabled -}}
+{{-   if hasKey $lig "model" -}}
+{{-     $lig_model = index $lig "model" -}}
+{{-   else -}}
+{{-     $lig_model = promptStringOnce . "local_image_gen.model" "  Image model preset [flux2-klein-4b-q8]" -}}
+{{-     if eq $lig_model "" -}}
+{{-       $lig_model = "flux2-klein-4b-q8" -}}
+{{-     end -}}
+{{-   end -}}
+{{-   if ne $lig_model "flux2-klein-4b-q8" -}}
+{{-     fail (printf "Unknown local_image_gen.model %q; supported presets: flux2-klein-4b-q8" $lig_model) -}}
+{{-   end -}}
+{{-   if hasKey $lig "port" -}}
+{{-     $lig_port = int (index $lig "port") -}}
+{{-   else -}}
+{{-     $lig_port_s := promptStringOnce . "local_image_gen.port" "  Image server port [1234]" -}}
+{{-     if ne $lig_port_s "" -}}
+{{-       $lig_port = int $lig_port_s -}}
+{{-     end -}}
+{{-   end -}}
+{{-   if or (lt $lig_port 1024) (gt $lig_port 65535) -}}
+{{-     fail (printf "Invalid local_image_gen.port %d; expected 1024-65535" $lig_port) -}}
+{{-   end -}}
+{{-   if hasKey $lig "auto_start" -}}
+{{-     $lig_autostart = index $lig "auto_start" -}}
+{{-   else -}}
+{{-     $lig_autostart = promptBoolOnce . "local_image_gen.auto_start" "  Start image server automatically at login? (y/n)" -}}
+{{-   end -}}
+{{-   if hasKey $lig "idle_unload_seconds" -}}
+{{-     $lig_idle = int (index $lig "idle_unload_seconds") -}}
+{{-   else -}}
+{{-     $lig_idle_s := promptStringOnce . "local_image_gen.idle_unload_seconds" "  Unload model after idle seconds [900]" -}}
+{{-     if ne $lig_idle_s "" -}}
+{{-       $lig_idle = int $lig_idle_s -}}
+{{-     end -}}
+{{-   end -}}
+{{-   if lt $lig_idle -1 -}}
+{{-     fail (printf "Invalid local_image_gen.idle_unload_seconds %d; expected -1 or greater" $lig_idle) -}}
+{{-   end -}}
+{{- end -}}
+
 {{- $mavenRepos := list -}}
 {{- if and (hasKey . "maven") (hasKey .maven "repos") -}}
   {{- $mavenRepos = .maven.repos -}}
@@ -253,6 +308,12 @@
 [data.ai.providers.aws]
     profile = {{ $ai_aws_bedrock_profile | quote }}
     region = {{ $ai_aws_bedrock_region | quote }}
+[data.local_image_gen]
+    enabled = {{ $lig_enabled }}
+    model = {{ $lig_model | quote }}
+    port = {{ $lig_port }}
+    auto_start = {{ $lig_autostart }}
+    idle_unload_seconds = {{ $lig_idle }}
 [data.docker]
     mirror = {{ $docker_mirror | quote }}
 {{- range $docker_registries }}

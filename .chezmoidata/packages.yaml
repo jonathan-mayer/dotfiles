@@ -158,6 +158,11 @@ packages:
     sources:
       brew:
         name: "ollama"
+  stable-diffusion.cpp-vulkan-bin:
+    type: "cli"
+    sources:
+      yay:
+        name: "stable-diffusion.cpp-vulkan-bin"
   tree:
     type: "cli"
     sources:

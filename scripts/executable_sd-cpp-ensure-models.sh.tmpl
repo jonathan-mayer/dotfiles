@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Managed by chezmoi. Downloads and verifies the pinned models for local image generation.
+set -euo pipefail
+
+{{ $lig := .local_image_gen }}
+{{ $preset := index .local_image_gen_models $lig.model }}
+MODEL_DIR="${HOME}/.local/share/sd-cpp/models"
+
+verify_file() {
+    local path="$1" url="$2" sha256="$3" size="$4"
+    local dest="${MODEL_DIR}/${path}"
+    local actual
+
+    if [[ -f "$dest" ]]; then
+        actual="$(sha256sum "$dest" | cut -d' ' -f1)"
+        if [[ "$actual" == "$sha256" ]]; then
+            printf 'OK  %s\n' "$path"
+            return 0
+        fi
+        printf 'Checksum mismatch, re-downloading %s\n' "$path" >&2
+        rm -f "$dest"
+    fi
+
+    mkdir -p "$(dirname "$dest")"
+    local part="${dest}.part"
+    local curl_args=(--fail --location --retry 3 --retry-delay 2 --output "$part")
+    if [[ -s "$part" ]]; then
+        curl_args+=(--continue-at -)
+    fi
+    printf 'Downloading %s (%s bytes)...\n' "$path" "$size"
+    curl "${curl_args[@]}" "$url"
+    actual="$(sha256sum "$part" | cut -d' ' -f1)"
+    if [[ "$actual" != "$sha256" ]]; then
+        printf 'Checksum mismatch for %s: got %s, expected %s\n' "$path" "$actual" "$sha256" >&2
+        rm -f "$part"
+        return 1
+    fi
+    mv "$part" "$dest"
+    printf 'OK  %s\n' "$path"
+}
+
+mkdir -p "${MODEL_DIR}" "${HOME}/.local/share/sd-cpp/output"
+{{ range $preset.files -}}
+verify_file {{ .path | quote }} {{ .url | quote }} {{ .sha256 | quote }} {{ .size }}
+{{ end -}}
+printf 'All %s model files are present and verified.\n' {{ $preset.name | quote }}

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# service-template-sha256: {{ includeTemplate "dot_config/systemd/user/sd-server.service.tmpl" . | sha256sum }}
+# models-script-sha256: {{ includeTemplate "scripts/executable_sd-cpp-ensure-models.sh.tmpl" . | sha256sum }}
+{{ $lig := .local_image_gen }}
+set -euo pipefail
+
+if ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo "sd-cpp: systemd user manager is unavailable; skipping service configuration" >&2
+    exit 0
+fi
+
+if [[ {{ $lig.enabled | quote }} != "true" ]]; then
+    systemctl --user disable --now sd-server.service >/dev/null 2>&1 || true
+    systemctl --user daemon-reload
+    echo "sd-cpp: local image generation is disabled"
+    exit 0
+fi
+
+if ! command -v sd-server >/dev/null 2>&1; then
+    echo "sd-cpp: sd-server is not installed; install stable-diffusion.cpp-vulkan-bin first" >&2
+    exit 1
+fi
+
+if [[ ! -x "${HOME}/scripts/sd-cpp-ensure-models.sh" ]]; then
+    echo "sd-cpp: ${HOME}/scripts/sd-cpp-ensure-models.sh is missing" >&2
+    exit 1
+fi
+
+"${HOME}/scripts/sd-cpp-ensure-models.sh"
+
+systemctl --user daemon-reload
+if [[ {{ $lig.auto_start | quote }} == "true" ]]; then
+    systemctl --user enable sd-server.service
+    systemctl --user restart sd-server.service
+    echo "sd-cpp: sd-server.service enabled and started on 127.0.0.1:{{ $lig.port }}"
+else
+    systemctl --user disable sd-server.service >/dev/null 2>&1 || true
+    systemctl --user stop sd-server.service >/dev/null 2>&1 || true
+    echo "sd-cpp: sd-server.service installed but not enabled for automatic startup"
+fi
