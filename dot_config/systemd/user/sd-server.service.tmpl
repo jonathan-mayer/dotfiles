@@ -8,7 +8,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/sd-cpp
-ExecStart=/usr/bin/sd-server --model-dir %h/.local/share/sd-cpp/models{{ range $preset.files }}{{ if eq .role "diffusion" }} --diffusion-model %h/.local/share/sd-cpp/models/{{ .path }}{{ else if eq .role "text_encoder" }} --llm %h/.local/share/sd-cpp/models/{{ .path }}{{ else if eq .role "vae" }} --vae %h/.local/share/sd-cpp/models/{{ .path }}{{ end }}{{ end }}{{ range $preset.args }} {{ . }}{{ end }} --backend vulkan0 --listen-ip 127.0.0.1 --listen-port {{ $lig.port }} --attn-type flash --weight-residency-ttl {{ $lig.idle_unload_seconds }}
+ExecStart=/usr/bin/sd-server --model-dir %h/.local/share/sd-cpp/models{{ range $preset.files }}{{ if eq .role "diffusion" }} --diffusion-model %h/.local/share/sd-cpp/models/{{ .path }}{{ else if eq .role "text_encoder" }} --llm %h/.local/share/sd-cpp/models/{{ .path }}{{ else if eq .role "vae" }} --vae %h/.local/share/sd-cpp/models/{{ .path }}{{ end }}{{ end }}{{ range $preset.args }} {{ . }}{{ end }} --backend vulkan0 --listen-ip 127.0.0.1 --listen-port {{ $lig.port }} --attn-type flash --weight-residency-ttl {{ $lig.idle_unload_seconds }} --max-generation-pixels {{ $lig.max_generation_pixels }}
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30

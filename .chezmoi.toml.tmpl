@@ -125,6 +125,7 @@
 {{- $lig_port := 1234 -}}
 {{- $lig_autostart := true -}}
 {{- $lig_idle := 900 -}}
+{{- $lig_max_pixels := 2500000 -}}
 {{- if $lig_enabled -}}
 {{-   if hasKey $lig "model" -}}
 {{-     $lig_model = index $lig "model" -}}
@@ -163,6 +164,17 @@
 {{-   end -}}
 {{-   if lt $lig_idle -1 -}}
 {{-     fail (printf "Invalid local_image_gen.idle_unload_seconds %d; expected -1 or greater" $lig_idle) -}}
+{{-   end -}}
+{{-   if hasKey $lig "max_generation_pixels" -}}
+{{-     $lig_max_pixels = int (index $lig "max_generation_pixels") -}}
+{{-   else -}}
+{{-     $lig_max_pixels_s := promptStringOnce . "local_image_gen.max_generation_pixels" "  Maximum generated image pixels [2500000]" -}}
+{{-     if ne $lig_max_pixels_s "" -}}
+{{-       $lig_max_pixels = int $lig_max_pixels_s -}}
+{{-     end -}}
+{{-   end -}}
+{{-   if or (lt $lig_max_pixels 4096) (gt $lig_max_pixels 67108864) -}}
+{{-     fail (printf "Invalid local_image_gen.max_generation_pixels %d; expected 4096-67108864" $lig_max_pixels) -}}
 {{-   end -}}
 {{- end -}}
 
@@ -314,6 +326,7 @@
     port = {{ $lig_port }}
     auto_start = {{ $lig_autostart }}
     idle_unload_seconds = {{ $lig_idle }}
+    max_generation_pixels = {{ $lig_max_pixels }}
 [data.docker]
     mirror = {{ $docker_mirror | quote }}
 {{- range $docker_registries }}
